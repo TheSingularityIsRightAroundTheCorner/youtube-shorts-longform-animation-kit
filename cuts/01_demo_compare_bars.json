@@ -1,0 +1,411 @@
+{
+  "id": "demo_compare_bars",
+  "title": "Demo · exact-ratio comparison",
+  "episode": "Demo",
+  "cut": "",
+  "canvas": {
+    "width": 1080,
+    "height": 1920,
+    "background": "#ffffff"
+  },
+  "time": {
+    "start": 0,
+    "end": 6,
+    "fps": 30
+  },
+  "font": "'Red Hat Display', 'Helvetica Neue', Arial, sans-serif",
+  "ink": "#111111",
+  "accent": "#e0201b",
+  "parts": {
+    "dispenser": {
+      "label": "Dispenser",
+      "note": "Draw once; code places two. The opening sits at 85% of the height (adjust with anchor).",
+      "width": 300,
+      "height": 140,
+      "placeholder": {
+        "shape": "round",
+        "fill": "#e8eef7"
+      }
+    },
+    "ribbon": {
+      "label": "Ribbon",
+      "note": "One tile; it repeats upward to any length. Flat bottom edge.",
+      "width": 200,
+      "height": 320,
+      "transparent": false,
+      "placeholder": {
+        "shape": "box",
+        "fill": "#bfe3ff"
+      }
+    },
+    "scale": {
+      "label": "Scale",
+      "note": "Vertical, long and short ticks, no numbers.",
+      "width": 60,
+      "height": 820,
+      "placeholder": {
+        "shape": "ruler"
+      }
+    },
+    "marker": {
+      "label": "Marker",
+      "note": "Short line that marks where the shorter ribbon stops.",
+      "width": 110,
+      "height": 16,
+      "placeholder": {
+        "shape": "bar"
+      }
+    },
+    "host_face": {
+      "label": "Host face",
+      "note": "Face in the left cell of the dialogue panel.",
+      "width": 180,
+      "height": 180,
+      "placeholder": {
+        "shape": "face"
+      }
+    }
+  },
+  "compare": {
+    "unit": "length",
+    "printStart": 1,
+    "shortestStopsAt": 3,
+    "originY": 520,
+    "maxLength": 760,
+    "shake": 2,
+    "items": [
+      {
+        "id": "left",
+        "label": "LEFT",
+        "value": 100,
+        "x": 300
+      },
+      {
+        "id": "right",
+        "label": "RIGHT",
+        "value": 80,
+        "x": 780
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "ribbon_left",
+      "type": "strip",
+      "part": "ribbon",
+      "item": "left"
+    },
+    {
+      "id": "ribbon_right",
+      "type": "strip",
+      "part": "ribbon",
+      "item": "right"
+    },
+    {
+      "id": "scale",
+      "type": "part",
+      "part": "scale",
+      "x": 540,
+      "y": 520,
+      "anchor": [0.5, 0],
+      "tracks": {
+        "opacity": [
+          [0.6, 0],
+          [1, 1]
+        ]
+      }
+    },
+    {
+      "id": "marker",
+      "type": "mark",
+      "part": "marker",
+      "x": 540,
+      "item": "shortest",
+      "tracks": {
+        "opacity": [
+          [2.98, 0],
+          [3, 1, "step"]
+        ],
+        "scale": [
+          [3, 1.6],
+          [3.25, 1, "out"]
+        ]
+      }
+    },
+    {
+      "id": "dispenser_left",
+      "type": "part",
+      "part": "dispenser",
+      "x": 300,
+      "y": 520,
+      "anchor": [0.5, 0.85],
+      "shakeWhile": "left",
+      "tracks": {
+        "opacity": [
+          [0, 0],
+          [0.3, 1]
+        ],
+        "scale": [
+          [0, 0.8],
+          [0.4, 1, "backOut"]
+        ]
+      }
+    },
+    {
+      "id": "dispenser_right",
+      "type": "part",
+      "part": "dispenser",
+      "x": 780,
+      "y": 520,
+      "anchor": [0.5, 0.85],
+      "shakeWhile": "right",
+      "tracks": {
+        "opacity": [
+          [0.15, 0],
+          [0.45, 1]
+        ],
+        "scale": [
+          [0.15, 0.8],
+          [0.55, 1, "backOut"]
+        ]
+      }
+    },
+    {
+      "id": "label_left",
+      "type": "text",
+      "text": "LEFT",
+      "x": 300,
+      "y": 360,
+      "size": 52,
+      "weight": 800,
+      "tracks": {
+        "opacity": [
+          [0.5, 0],
+          [0.75, 1]
+        ]
+      }
+    },
+    {
+      "id": "label_right",
+      "type": "text",
+      "text": "RIGHT",
+      "x": 780,
+      "y": 360,
+      "size": 52,
+      "weight": 800,
+      "tracks": {
+        "opacity": [
+          [0.6, 0],
+          [0.85, 1]
+        ]
+      }
+    },
+    {
+      "id": "headline",
+      "type": "text",
+      "space": "screen",
+      "text": "RIGHT = 80% OF LEFT",
+      "x": 540,
+      "y": 230,
+      "size": 84,
+      "weight": 800,
+      "tracks": {
+        "opacity": [
+          [3.3, 0],
+          [3.45, 1]
+        ],
+        "scale": [
+          [3.3, 0.7],
+          [3.55, 1, "backOut"]
+        ]
+      }
+    },
+    {
+      "id": "subhead",
+      "type": "text",
+      "space": "screen",
+      "text": "Lengths keep the exact ratio",
+      "x": 540,
+      "y": 310,
+      "size": 44,
+      "weight": 500,
+      "color": "#444444",
+      "tracks": {
+        "opacity": [
+          [3.45, 0],
+          [3.7, 1]
+        ]
+      }
+    },
+    {
+      "id": "ratio_card",
+      "type": "card",
+      "x": 520,
+      "y": 1150,
+      "w": 800,
+      "h": 190,
+      "align": "left",
+      "lines": [
+        {
+          "text": "Exact ratio: 80.00%",
+          "size": 48,
+          "weight": 800
+        },
+        {
+          "text": "Same speed for both",
+          "size": 44,
+          "weight": 500,
+          "color": "#555555"
+        }
+      ],
+      "tracks": {
+        "opacity": [
+          [4, 0],
+          [4.25, 1]
+        ],
+        "y": [
+          [4, 1190],
+          [4.3, 1150, "out"]
+        ]
+      }
+    },
+    {
+      "id": "host_line",
+      "type": "speaker",
+      "part": "host_face",
+      "name": "Host",
+      "text": "Measured, not guessed.",
+      "x": 520,
+      "y": 1370,
+      "w": 800,
+      "h": 200,
+      "size": 52,
+      "weight": 800,
+      "tracks": {
+        "opacity": [
+          [4.8, 0],
+          [5, 1]
+        ],
+        "x": [
+          [4.8, 580],
+          [5.05, 520, "out"]
+        ]
+      }
+    }
+  ],
+  "camera": {
+    "y": [
+      [3.3, 960],
+      [3.6, 1240, "inOut"],
+      [3.95, 1240],
+      [4.25, 960, "inOut"]
+    ],
+    "scale": [
+      [3.3, 1],
+      [3.6, 1.8, "inOut"],
+      [3.95, 1.8],
+      [4.25, 1, "inOut"]
+    ]
+  },
+  "beats": [
+    {
+      "t": 0,
+      "end": 1,
+      "text": "Two dispensers pop in, labelled LEFT and RIGHT"
+    },
+    {
+      "t": 1,
+      "end": 3,
+      "text": "Both ribbons come out at the same speed",
+      "sfx": "whirr"
+    },
+    {
+      "t": 3,
+      "end": 3.5,
+      "text": "RIGHT stops; marker lights up; LEFT keeps going"
+    },
+    {
+      "t": 3.5,
+      "end": 4,
+      "text": "Zoom on the ribbon ends; headline"
+    },
+    {
+      "t": 4,
+      "end": 4.8,
+      "text": "Ratio card"
+    },
+    {
+      "t": 4.8,
+      "end": 6,
+      "text": "Host dialogue panel"
+    }
+  ],
+  "framing": {
+    "shorts": {
+      "youtube": {
+        "label": "YouTube Shorts (approx.)",
+        "zones": [
+          {
+            "name": "top bar",
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 150
+          },
+          {
+            "name": "buttons",
+            "x": 930,
+            "y": 860,
+            "w": 150,
+            "h": 640
+          },
+          {
+            "name": "title · channel · music",
+            "x": 0,
+            "y": 1500,
+            "w": 1080,
+            "h": 420
+          }
+        ]
+      },
+      "tiktok": {
+        "label": "TikTok (approx.)",
+        "zones": [
+          {
+            "name": "top tabs",
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 160
+          },
+          {
+            "name": "buttons",
+            "x": 940,
+            "y": 760,
+            "w": 140,
+            "h": 760
+          },
+          {
+            "name": "caption · music",
+            "x": 0,
+            "y": 1440,
+            "w": 1080,
+            "h": 480
+          }
+        ]
+      }
+    },
+    "longform": {
+      "width": 1920,
+      "height": 1080,
+      "actionSafe": 0.93,
+      "titleSafe": 0.9
+    },
+    "checkTypes": ["text", "card", "speaker", "subtitle", "mark"]
+  },
+  "screens": {
+    "phoneWidthMm": 65,
+    "phoneHeightMm": 141,
+    "laptopPlayerWidthMm": 250
+  }
+}

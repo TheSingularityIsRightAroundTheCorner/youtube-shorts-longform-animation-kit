@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cut viewer · Shorts & long-form animation kit</title>
+<meta name="claude:search" content="An offline cut viewer for hand-drawn animation parts in YouTube Shorts and long-form video. Drop PNG parts named by layer, play the cut from a JSON cut sheet with keyframes, parenting and pose swaps, and check it in 9:16 and 16:9 frames with platform UI zones, title-safe guides, real-size phone previews and line-weight readouts. Works like an animatic or storyboard player.">
+<!-- ============================================================
+     CUT SHEETS — each <script class="cut-example"> is one cut.
+     The first one opens by default. Format: see SPEC.md.
+     Build: python3 tools/build.py <cuts_dir> <out.html>
+     ============================================================ -->
+<!--CUTS-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#ffffff,#101a3a);--ink:light-dark(#0d1530,#e8ecf7);--mute:light-dark(#56627f,#9aa6c6);--line:light-dark(#d5dbe8,#26325c);--band:#0b1f4b;--acc:#e0115f;--ok:light-dark(#137a43,#4fd18b);--warn:light-dark(#9a5300,#ffb547);--bad:light-dark(#c0122f,#ff7a8c);--stage:#1b2030;--soft:light-dark(#f3f5fa,#0c1530)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Red Hat Text',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+header h1{font:800 28px/1.05 'Red Hat Display',sans-serif;margin:0}
+header .sub{color:#c9d3ee;font-size:14px}
+header .pills{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.pill{background:rgba(255,255,255,.12);border-radius:999px;padding:3px 10px;font-size:13px;color:#fff;white-space:nowrap}
+.pill b{color:#ff8fb6}
+main{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:16px;padding:16px;max-width:1640px;margin:0 auto}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}}
+.views{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.views label{font-size:13.5px;display:flex;gap:6px;align-items:center;color:var(--mute)}
+button,select,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover,.btn:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.btn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;min-width:48px}
+.stagewrap{background:var(--stage);border-radius:14px;padding:14px;color:#cfd6ea}
+.stage{height:min(68vh,880px);display:flex;gap:14px;justify-content:center;align-items:center}
+.stage figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.stage figcaption,.phones figcaption{font-size:12.5px;color:#aab3cc}
+.stage canvas,.phones canvas{display:block;background:#000;border-radius:4px}
+.colrow{display:flex;gap:14px;align-items:center}
+.colstack{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.phones{overflow-x:auto;padding:4px 2px}
+.phone-row{display:flex;gap:22px;align-items:flex-start}
+.phones figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px;flex:none}
+.phone{padding:10px;border-radius:26px;background:#05070c;box-shadow:0 0 0 2px #3a4157}
+.phone canvas{border-radius:14px}
+.calib{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px;font-size:13.5px}
+#card-box{border:2px dashed #ff8fb6;border-radius:10px;display:grid;place-items:center;color:#ff8fb6;font-size:12px;flex:none}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.transport label{display:flex;gap:6px;align-items:center;font-size:14px;color:#cfd6ea}
+.transport button,.transport select{background:#262c40;border-color:#39415c;color:#fff}
+.transport button.primary{background:var(--acc);border-color:var(--acc)}
+.scrub{flex:1 1 260px;position:relative;padding-bottom:16px}
+.scrub input{width:100%;accent-color:#e0115f;min-height:28px}
+#marks{position:absolute;left:0;right:0;bottom:0;height:14px}
+#marks span{position:absolute;top:0;height:12px;border-left:2px solid #ff8fb6;font-size:10px;line-height:12px;padding-left:3px;color:#aab3cc;cursor:pointer;white-space:nowrap}
+#time{font:700 16px 'Red Hat Display',monospace;color:#fff;min-width:118px;text-align:right}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;align-self:start}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;border-radius:0;background:none;flex:1 0 auto;padding:12px;border-bottom:3px solid transparent;font-weight:600}
+.tabs button.on{color:var(--acc);border-bottom-color:var(--acc);background:none}
+.pane{padding:14px;display:none}
+.pane.on{display:block}
+.hint{color:var(--mute);font-size:13.5px;margin:0 0 12px}
+.part{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.part:first-of-type{border-top:0}
+.part.drop{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:8px}
+.thumb{width:92px;height:92px;border-radius:8px;border:1px solid var(--line);background:repeating-conic-gradient(#e7eaf2 0 25%,#fff 0 50%) 0 0/14px 14px}
+.part h3{margin:0;font:700 15px/1.3 'Red Hat Display',sans-serif;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.part code,.hint code{font-size:12.5px;background:var(--soft);padding:1px 6px;border-radius:5px}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.chip.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.chip.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.chip.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.part p{margin:4px 0 0;font-size:13px;color:var(--mute)}
+.part ul{margin:6px 0 0;padding-left:16px;font-size:13px}
+.part li.w{color:var(--warn)}
+.part .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.part .acts .btn,.part .acts button{min-height:36px;padding:5px 10px;font-size:13px}
+.btn input{display:none}
+.drop-all{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--mute);font-size:13.5px;margin-bottom:6px}
+.unmatched{font-size:13px;color:var(--warn);margin:6px 0}
+.audio{background:var(--soft);border-radius:10px;padding:10px;margin:8px 0;font-size:13.5px}
+#beats{list-style:none;margin:0;padding:0}
+#beats li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:6px}
+#beats button.beat{text-align:left;display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:center}
+#beats button.beat.cur{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+#beats .tt{font:700 13px 'Red Hat Display',monospace;color:var(--acc)}
+#beats small{display:block;color:var(--mute)}
+#beats button.loopb{min-width:44px;font-size:13px}
+#beats button.loopb.on{background:var(--acc);color:#fff}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.fact{background:var(--soft);border-radius:10px;padding:8px 10px}
+.fact b{display:block;font:800 20px/1.2 'Red Hat Display',sans-serif}
+.fact span{font-size:12.5px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;font-size:14px}
+.row label{display:flex;gap:6px;align-items:center}
+.row input[type=number]{width:76px;font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+h4{margin:16px 0 8px;font:700 15px 'Red Hat Display',sans-serif}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600}
+.issues{list-style:none;padding:0;margin:0;font-size:13px}
+.issues li{padding:6px 0;border-bottom:1px solid var(--line)}
+.issues .k{font-weight:700}
+textarea{width:100%;height:52vh;font:13px/1.45 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft);color:var(--ink)}
+#json-msg{font-size:13px;margin:8px 0}
+#json-msg.bad{color:var(--bad)}#json-msg.ok{color:var(--ok)}
+.dropmask{position:fixed;inset:0;background:rgba(11,31,75,.72);color:#fff;display:none;place-items:center;font:800 28px 'Red Hat Display',sans-serif;z-index:20;pointer-events:none}
+.dropmask.on{display:grid}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0b1f4b;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cut viewer</h1>
+  <span class="sub" id="cut-name">—</span>
+  <div class="pills" id="pills"></div>
+</header>
+
+<main>
+  <section>
+    <div class="views" id="views">
+      <button data-view="shorts" class="on" data-en="Shorts 9:16">숏폼 9:16</button>
+      <button data-view="long" data-en="Long-form 16:9">롱폼 16:9</button>
+      <button data-view="all" data-en="All">다 같이</button>
+      <button data-view="phone" data-en="Phone, real size">폰 실물 크기</button>
+      <label><span data-en="Shorts">숏폼</span> <select id="shorts-mode"><option value="fit" data-en="fit">맞춤</option><option value="crop" data-en="crop">크롭</option></select></label>
+      <label><span data-en="Long-form">롱폼</span> <select id="long-mode"><option value="fit" data-en="fit">맞춤</option><option value="crop" data-en="crop">크롭</option></select></label>
+    </div>
+    <div class="stagewrap">
+      <div class="stage" id="stage">
+        <div class="colrow" id="col-short">
+          <figure id="fig-sf"><canvas id="cv-sf"></canvas><figcaption data-en="Shorts 9:16 · fit">숏폼 9:16 · 맞춤</figcaption></figure>
+          <figure id="fig-sc"><canvas id="cv-sc"></canvas><figcaption data-en="Shorts 9:16 · crop">숏폼 9:16 · 크롭</figcaption></figure>
+        </div>
+        <div class="colstack" id="col-long">
+          <figure id="fig-lf"><canvas id="cv-lf"></canvas><figcaption data-en="Long-form 16:9 · fit">롱폼 16:9 · 맞춤</figcaption></figure>
+          <figure id="fig-lc"><canvas id="cv-lc"></canvas><figcaption data-en="Long-form 16:9 · crop">롱폼 16:9 · 크롭</figcaption></figure>
+        </div>
+      </div>
+      <div class="phones" id="phones" hidden>
+        <div class="calib">
+          <div id="card-box" data-en="card">카드</div>
+          <div>
+            <div data-en="Hold a real bank card against the screen and resize the dashed box to match it. It is remembered in this browser.">실물 카드(신용·체크카드)를 화면에 대고 점선 상자 크기를 맞춰. 한 번 맞추면 이 브라우저에 저장돼.</div>
+            <div class="row" style="margin:6px 0 0">
+              <input type="range" id="cal" min="2" max="9" step="0.01" aria-label="화면 보정" data-en-aria="Screen calibration">
+              <span id="cal-val"></span>
+            </div>
+          </div>
+        </div>
+        <div class="phone-row">
+          <figure><div class="phone"><canvas id="ph-shorts"></canvas></div><figcaption data-en="Shorts · phone full screen">숏폼 · 폰 전체화면</figcaption></figure>
+          <figure><div class="phone"><canvas id="ph-portrait"></canvas></div><figcaption data-en="Long-form · phone, portrait player">롱폼 · 폰 세로 플레이어</figcaption></figure>
+          <figure><div class="phone"><canvas id="ph-land"></canvas></div><figcaption data-en="Long-form · phone, landscape full screen">롱폼 · 폰 가로 전체화면</figcaption></figure>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="btn-play" class="primary" aria-label="재생" data-en-aria="Play"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path id="ico" d="M4 2l12 7-12 7z" fill="currentColor"/></svg></button>
+        <button id="btn-prev" aria-label="이전 프레임" data-en-aria="Previous frame">‹ 1f</button>
+        <button id="btn-next" aria-label="다음 프레임" data-en-aria="Next frame">1f ›</button>
+        <div class="scrub"><input type="range" id="scrub" aria-label="시간" data-en-aria="Time"><div id="marks"></div></div>
+        <output id="time">—</output>
+        <label><input type="checkbox" id="loop" checked> <span data-en="Loop">반복</span></label>
+        <select id="speed" aria-label="속도" data-en-aria="Speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="tabs" id="tabs">
+      <button data-tab="parts" class="on" data-en="Parts">파츠</button>
+      <button data-tab="script" data-en="Script">스크립트</button>
+      <button data-tab="check" data-en="Checks">화면 체크</button>
+      <button data-tab="data" data-en="Data">데이터</button>
+    </div>
+
+    <div class="pane on" id="pane-parts">
+      <p class="hint" data-en-html="Drop PNGs anywhere on the window. Each file goes to the part whose id is in its name, or drop it on a part card. Files exported on the full canvas are trimmed to the drawing. You can drop a cut sheet &lt;code&gt;.json&lt;/code&gt; or an audio file too. Nothing leaves your computer.">PNG를 창 아무 데나 끌어다 놓으면 파일 이름으로 자리를 찾아가 (이름에 파츠 id만 들어 있으면 돼). 카드에 직접 놓아도 돼. 캔버스 통째로 뽑은 파일도 투명 여백을 잘라내고 그림 부분만 써. 컷 시트 <code>.json</code>이나 음원도 같이 놓으면 돼. 파일은 이 컴퓨터 밖으로 안 나가.</p>
+      <div class="drop-all" data-en="Drop PNG, JSON or audio here or anywhere on the window">PNG · JSON · 음원을 여기나 화면 어디든 놓기</div>
+      <div id="unmatched"></div>
+      <div class="audio" id="audio-box"></div>
+      <div class="row"><label><input type="checkbox" id="auto-trim" checked> <span data-en="Trim transparent margins">투명 여백 자동 자르기</span></label><label><input type="checkbox" id="show-labels" checked> <span data-en="Placeholder tags">자리표시 이름표</span></label></div>
+      <div id="parts-list"></div>
+    </div>
+
+    <div class="pane" id="pane-script">
+      <p class="hint" data-en="Click a beat to jump to it. ↻ loops that beat.">비트를 누르면 그 시간으로 가고, ↻ 누르면 그 구간만 반복해.</p>
+      <ol id="beats"></ol>
+      <div class="facts" id="facts"></div>
+    </div>
+
+    <div class="pane" id="pane-check">
+      <div class="row">
+        <label><span data-en="Shorts UI">숏폼 UI</span> <select id="platform"></select></label>
+        <label><input type="checkbox" id="show-zones" checked> <span data-en="UI zones">UI 가림 영역</span></label>
+        <label><input type="checkbox" id="show-safe" checked> <span data-en="Long-form safe areas">롱폼 안전 영역</span></label>
+      </div>
+      <div class="row">
+        <label><span data-en="Crop centre X">크롭 중심 X</span> <input type="range" id="crop-x" min="0" step="1" aria-label="크롭 중심 X" data-en-aria="Crop centre X"></label>
+        <label>Y <input type="range" id="crop-y" min="0" step="1" aria-label="크롭 중심 Y" data-en-aria="Crop centre Y"></label>
+        <span id="crop-val"></span>
+      </div>
+      <div class="row">
+        <label><span data-en="Bar colour">여백 색</span> <select id="pillar"><option value="#000000" data-en="black">검정</option><option value="#ffffff" data-en="white">흰색</option></select></label>
+      </div>
+      <h4 data-en="This frame">지금 프레임</h4>
+      <ul class="issues" id="issues-now"></ul>
+      <h4 data-en="Whole cut">컷 전체 훑기</h4>
+      <p class="hint" data-en="Runs every frame and lists, by time range, text and captions covered by the Shorts UI or cut off in the fit/crop mode you picked.">모든 프레임을 돌려서 숏폼 UI에 가리거나, 지금 고른 맞춤·크롭 방식에서 잘리는 글자·말풍선을 시간대별로 모아줘.</p>
+      <button id="btn-scan" data-en="Scan all frames">전체 프레임 검사</button>
+      <ul class="issues" id="issues-all"></ul>
+      <h4 data-en="Line weight and text size (mm on screen)">선 굵기·글자 크기 (실제 화면 mm)</h4>
+      <div class="row">
+        <label><span data-en="My line weight">내 선 굵기</span> <input type="number" id="stroke" min="0.5" step="0.5"> <span data-en="px (cut)">px(컷 기준)</span></label>
+        <label><span data-en="Phone screen width">폰 화면 가로</span> <input type="number" id="phone-w" min="40" step="1"> mm</label>
+      </div>
+      <div class="scroll"><table id="read-table"></table></div>
+      <p class="hint" style="margin-top:8px" data-en="Rule of thumb: lines over 0.2 mm read clearly, under 0.12 mm they disappear. Text (em size) over 2.6 mm is comfortable, under 1.8 mm unreadable.">경험칙: 선은 0.2mm 넘으면 또렷, 0.12mm 아래면 뭉개짐. 글자 크기(em)는 2.6mm 넘으면 편하게 읽힘, 1.8mm 아래면 못 읽음.</p>
+    </div>
+
+    <div class="pane" id="pane-data">
+      <p class="hint" data-en-html="The cut sheet (JSON). Edit it and press &lt;b&gt;Apply&lt;/b&gt;; it is saved in this browser. Format: SPEC.md.">컷 시트(JSON)야. 고치고 <b>적용</b>하면 바로 반영되고 이 브라우저에 저장돼. 형식은 SPEC.md에 있어.</p>
+      <div class="row"><label><span data-en="Example cut">예시 컷</span> <select id="example"></select></label></div>
+      <div class="row">
+        <button id="json-apply" class="primary" data-en="Apply">적용</button>
+        <button id="json-copy" data-en="Copy">복사</button>
+        <button id="json-reset" data-en="Reset this cut">이 컷 원래 값으로</button>
+      </div>
+      <div id="json-msg"></div>
+      <textarea id="json-editor" spellcheck="false" aria-label="컷 데이터 JSON" data-en-aria="Cut sheet JSON"></textarea>
+    </div>
+  </aside>
+</main>
+<div class="dropmask" id="dropmask" data-en="Drop files">파일 놓기</div>
+<div id="toast"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const DEG = Math.PI / 180;
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+const LANG = document.documentElement.lang === 'en' ? 'en' : 'ko';
+const STR = {
+  ko: {
+    placeholder: '자리표시', subtitle: '자막', fit: '맞춤', crop: '크롭', shorts: '숏폼', long: '롱폼',
+    offscreen: '화면 밖', partCut: '일부 잘림', outsideTitleSafe: 'title safe 밖', play: '재생', pause: '일시정지',
+    used: (n, a, b) => `사용 ${n}곳` + (a != null ? ` · ${a}–${b}s` : ' · 안 보임'),
+    sizeInCut: (w, h) => `컷 안 크기 ${w}×${h}px`,
+    sourceTrim: (ow, oh, w, h, n) => `원본 ${ow}×${oh}px → 여백 잘라서 ${w}×${h}px · ${n}`,
+    source: (w, h, n) => `원본 ${w}×${h}px · ${n}`,
+    lowRes: w => `해상도 부족: 컷 안 가로(${w}px)보다 작아서 흐려져`,
+    zoomRes: (z, need) => `카메라 ${z}배 줌 구간에 나오면 흐릴 수 있음 (가로 ${need}px 이상 권장)`,
+    aspect: (w, h, nh) => `비율이 규격(${w}:${h})과 달라: 가로 기준으로 맞춰서 높이가 ${nh}px이 됨`,
+    notTransparent: '배경이 투명하지 않음: 겹치는 부분이 하얗게 가려져',
+    bigMargin: '바깥 여백이 커: 위치·기준점이 어긋날 수 있어',
+    lineWeight: (px, mm) => `선 굵기 ≈ ${px}px (컷 기준) → 숏폼 폰 ${mm}mm`,
+    chipCheck: '확인 필요', chipOk: '그림 있음', chipNone: '자리표시', pickFile: '파일 고르기', remove: '빼기',
+    audio: '음원', noAudio: '없음 (mp3·wav·m4a를 놓으면 컷이랑 같이 재생)', audioStart: ['음원 0초 = 컷', '초'], loopBeat: '이 구간 반복',
+    canvas: '컷 캔버스', layers: '레이어', partsToDraw: '파츠 (그릴 것)',
+    itemLen: (l, t) => `${l} 길이 · ${t}s 정지`, ratio: (a, b) => `${a} / ${b} 비율 (값 그대로)`, cutSuffix: '컷',
+    dShortsPhone: m => `숏폼(${m}) · 폰`, dLaptop: m => `롱폼(${m}) · 노트북 플레이어`, dLand: m => `롱폼(${m}) · 폰 가로`, dPortrait: m => `롱폼(${m}) · 폰 세로`,
+    where: '어디서 볼 때', line: px => `선 ${px}px`, smallest: '제일 작은 글자',
+    nothingNow: '가리거나 잘리는 것 없음', nothingAll: '컷 전체에서 문제 없음',
+    unreadable: n => `${n} 파일을 못 읽었어`, opened: n => `${n} 컷 시트 열었어`,
+    unmatched: list => `자리 못 찾음: ${list} → 이름에 파츠 id를 넣거나 아래 카드에 직접 놓아줘`,
+    vObj: '최상위가 객체가 아니야', vCanvas: 'canvas.width / height가 없어', vTime: 'time.start / end를 확인해줘', vParts: 'parts가 없어', vLayers: 'layers 배열이 없어',
+    vType: (id, ty, list) => `레이어 ${id}: type "${ty}"은 몰라 (${list})`, vPart: (id, p) => `레이어 ${id}: parts에 ${p}가 없어`,
+    vItem: (id, it) => `레이어 ${id}: compare.items에 ${it}가 없어`, vParent: (id, p) => `레이어 ${id}: parent ${p}가 없어`,
+    jsonErr: e => 'JSON 문법 오류: ' + e, none: '없음', applied: '적용했어', reset: '예시 원래 값으로 돌렸어', copied: '복사했어',
+    copyFail: '자동 복사가 막혀서 전체 선택해뒀어. ⌘C로 복사해줘', noCuts: '컷 시트가 없어'
+  },
+  en: {
+    placeholder: 'placeholder', subtitle: 'subtitle', fit: 'fit', crop: 'crop', shorts: 'Shorts', long: 'Long-form',
+    offscreen: 'off screen', partCut: 'partly cut off', outsideTitleSafe: 'outside title safe', play: 'Play', pause: 'Pause',
+    used: (n, a, b) => `used ${n}×` + (a != null ? ` · ${a}–${b}s` : ' · never visible'),
+    sizeInCut: (w, h) => `size in cut ${w}×${h}px`,
+    sourceTrim: (ow, oh, w, h, n) => `source ${ow}×${oh}px → trimmed to ${w}×${h}px · ${n}`,
+    source: (w, h, n) => `source ${w}×${h}px · ${n}`,
+    lowRes: w => `Too small: narrower than its ${w}px size in the cut, so it blurs`,
+    zoomRes: (z, need) => `May blur during the ${z}× camera zoom (${need}px wide or more recommended)`,
+    aspect: (w, h, nh) => `Aspect differs from the spec (${w}:${h}); scaled by width, height becomes ${nh}px`,
+    notTransparent: 'Background is not transparent: it will cover what is behind it',
+    bigMargin: 'Large outer margin: position and pivot may be off',
+    lineWeight: (px, mm) => `line weight ≈ ${px}px (cut) → ${mm} mm on a phone in Shorts`,
+    chipCheck: 'check', chipOk: 'drawn', chipNone: 'placeholder', pickFile: 'Choose file', remove: 'Remove',
+    audio: 'Audio', noAudio: 'none (drop mp3, wav or m4a to play it with the cut)', audioStart: ['Audio 0:00 = cut', 's'], loopBeat: 'Loop this beat',
+    canvas: 'cut canvas', layers: 'layers', partsToDraw: 'parts to draw',
+    itemLen: (l, t) => `${l} length · stops at ${t}s`, ratio: (a, b) => `${a} / ${b} ratio (exact)`, cutSuffix: '',
+    dShortsPhone: m => `Shorts (${m}) · phone`, dLaptop: m => `Long-form (${m}) · laptop player`, dLand: m => `Long-form (${m}) · phone landscape`, dPortrait: m => `Long-form (${m}) · phone portrait`,
+    where: 'Where it is watched', line: px => `${px}px line`, smallest: 'Smallest text',
+    nothingNow: 'Nothing covered or cut off', nothingAll: 'No problems in the whole cut',
+    unreadable: n => `Could not read ${n}`, opened: n => `Opened cut sheet ${n}`,
+    unmatched: list => `No matching part: ${list}. Put a part id in the file name or drop it on a part card.`,
+    vObj: 'The top level must be an object', vCanvas: 'canvas.width / height missing', vTime: 'Check time.start / end', vParts: 'parts missing', vLayers: 'layers array missing',
+    vType: (id, ty, list) => `Layer ${id}: unknown type "${ty}" (${list})`, vPart: (id, p) => `Layer ${id}: part ${p} is not in parts`,
+    vItem: (id, it) => `Layer ${id}: ${it} is not in compare.items`, vParent: (id, p) => `Layer ${id}: parent ${p} does not exist`,
+    jsonErr: e => 'JSON syntax error: ' + e, none: 'none', applied: 'Applied', reset: 'Reset to the example', copied: 'Copied',
+    copyFail: 'Copy was blocked, so the text is selected. Press Cmd/Ctrl+C.', noCuts: 'No cut sheets'
+  }
+};
+const tr = (k, ...a) => { const v = STR[LANG][k]; return typeof v === 'function' ? v(...a) : v; };
+
+const EXAMPLES = $$('script.cut-example').map(s => ({ name: s.dataset.name || 'cut', text: s.textContent.trim() }));
+const CAL_KEY = 'cutViewer:pxPerMm';
+const dataKey = d => 'cutViewer:data:' + (d && d.id || 'cut');
+
+let data = null, derived = null, jsonText = '', layerById = {}, exampleIndex = 0;
+const images = {};
+const state = {
+  t: 0, playing: false, speed: 1, loop: true, loopBeat: null,
+  view: 'shorts', shortsMode: 'fit', longMode: 'fit', platform: 'youtube',
+  showZones: true, showSafe: true, showLabels: true, trim: true,
+  cropX: null, cropY: null, pillar: '#000000', stroke: null, audio: null,
+  pxPerMm: parseFloat(store.get(CAL_KEY)) || 3.78
+};
+let dirty = true, hitsNow = [];
+
+const cutCv = document.createElement('canvas');
+const cutCtx = cutCv.getContext('2d');
+const CV = { sf: $('#cv-sf'), sc: $('#cv-sc'), lf: $('#cv-lf'), lc: $('#cv-lc') };
+const phShorts = $('#ph-shorts'), phPortrait = $('#ph-portrait'), phLand = $('#ph-land');
+
+/* ---------- timing ---------- */
+const EASE = {
+  linear: x => x,
+  in: x => x * x * x,
+  out: x => 1 - (1 - x) ** 3,
+  inOut: x => x < 0.5 ? 4 * x * x * x : 1 - ((2 - 2 * x) ** 3) / 2,
+  backOut: x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * ((x - 1) ** 3) + c1 * ((x - 1) ** 2); },
+  step: x => x < 1 ? 0 : 1
+};
+function track(keys, t, def){
+  if (!Array.isArray(keys) || !keys.length) return def;
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++){
+    const k1 = keys[i];
+    if (t <= k1[0]){
+      const k0 = keys[i - 1], span = k1[0] - k0[0];
+      const p = span > 0 ? (t - k0[0]) / span : 1;
+      return k0[1] + (k1[1] - k0[1]) * (EASE[k1[2]] || EASE.linear)(p);
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+function prop(L, name, t, def){ return track(L.tracks && L.tracks[name], t, L[name] ?? def); }
+
+function derive(d){
+  const out = { items: [], byId: {}, speed: 1 };
+  const c = d.compare;
+  if (!c || !Array.isArray(c.items) || !c.items.length) return out;
+  const maxV = Math.max(...c.items.map(i => i.value));
+  out.items = c.items.map(i => ({ ...i, length: i.value / maxV * c.maxLength }));
+  const minL = Math.min(...out.items.map(i => i.length));
+  out.speed = minL / Math.max(0.001, c.shortestStopsAt - c.printStart);
+  out.items.forEach(i => { i.stopAt = c.printStart + i.length / out.speed; out.byId[i.id] = i; });
+  return out;
+}
+function itemFor(id){
+  if (!derived.items.length) return null;
+  if (id === 'shortest') return derived.items.reduce((a, b) => b.length < a.length ? b : a);
+  if (id === 'longest') return derived.items.reduce((a, b) => b.length > a.length ? b : a);
+  return derived.byId[id] || null;
+}
+
+/* ---------- parts ---------- */
+function partSize(id){
+  const p = data.parts[id] || { width: 100, height: 100 };
+  const im = images[id];
+  const w = p.width;
+  const h = im ? w * im.h / im.w : (p.height || w);
+  return { w, h };
+}
+function partAt(L, t){
+  const cy = L.cycle;
+  if (cy && Array.isArray(cy.parts) && cy.parts.length && t >= cy.from && t < cy.to) return cy.parts[Math.floor((t - cy.from) * (cy.fps || 8)) % cy.parts.length];
+  let id = L.part;
+  if (Array.isArray(L.swap)) for (const s of L.swap) if (t >= s[0]) id = s[1];
+  return id;
+}
+function partsOf(L){
+  const ids = new Set(); if (L.part) ids.add(L.part);
+  (L.swap || []).forEach(s => ids.add(s[1])); ((L.cycle && L.cycle.parts) || []).forEach(p => ids.add(p));
+  return [...ids];
+}
+function rr(c, x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function fontOf(weight, size){ return `${weight || 700} ${size}px ${data.font || 'sans-serif'}`; }
+function shapeOf(id){
+  const ph = (data.parts[id] || {}).placeholder;
+  if (ph && ph.shape) return ph.shape;
+  if (/ruler/.test(id)) return 'ruler';
+  if (/mark|line/.test(id)) return 'bar';
+  if (/face|head/.test(id)) return 'face';
+  return 'box';
+}
+function drawPlaceholder(c, id, x, y, w, h){
+  const ink = data.ink || '#111', acc = data.accent || '#e0201b', ph = (data.parts[id] || {}).placeholder || {}, shape = shapeOf(id);
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  if (shape === 'machine'){
+    rr(c, x + 3, y + 3, w - 6, h - 6, 22); c.fillStyle = ph.fill || '#f2efe6'; c.fill(); c.lineWidth = 6; c.strokeStyle = ink; c.stroke();
+    c.fillStyle = ink; rr(c, x + w * 0.1, y + h * 0.8, w * 0.8, h * 0.1, 5); c.fill();
+    c.lineWidth = 5;
+    [0.18, 0.33].forEach(f => { c.beginPath(); c.arc(x + w * f, y + h * 0.36, h * 0.09, 0, Math.PI * 2); c.stroke(); });
+    c.beginPath(); c.moveTo(x + w * 0.5, y + h * 0.3); c.lineTo(x + w * 0.7, y + h * 0.3); c.moveTo(x + w * 0.5, y + h * 0.44); c.lineTo(x + w * 0.64, y + h * 0.44); c.stroke();
+    c.fillStyle = acc; c.beginPath(); c.arc(x + w * 0.84, y + h * 0.34, h * 0.06, 0, Math.PI * 2); c.fill();
+  } else if (shape === 'lined'){
+    c.fillStyle = ph.fill || '#ffffff'; c.fillRect(x, y, w, h);
+    c.strokeStyle = ink; c.lineWidth = 5;
+    const rows = Math.max(4, Math.round(h / 36));
+    const ind = [0, 1, 2, 2, 1, 0, 1, 2, 3, 1], len = [0.7, 0.55, 0.32, 0.5, 0.38, 0.64, 0.45, 0.27, 0.4, 0.58];
+    for (let i = 0; i < rows; i++){
+      if (i % 7 === 6) continue;
+      const ly = y + 22 + i * (h - 30) / rows, lx = x + 20 + ind[i % 10] * 16;
+      c.beginPath(); c.moveTo(lx, ly); c.lineTo(Math.min(x + w - 18, lx + len[(i * 3) % 10] * (w - 50)), ly); c.stroke();
+    }
+    c.beginPath(); c.moveTo(x + 2.5, y); c.lineTo(x + 2.5, y + h); c.moveTo(x + w - 2.5, y); c.lineTo(x + w - 2.5, y + h); c.stroke();
+  } else if (shape === 'ruler'){
+    c.fillStyle = ph.fill || '#ffffff'; c.fillRect(x + 3, y, w - 6, h); c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(x + 3, y, w - 6, h);
+    c.lineWidth = 4; const n = 24;
+    for (let i = 1; i < n; i++){ const ty = y + i * h / n, tl = i % 4 === 0 ? w * 0.6 : w * 0.3; c.beginPath(); c.moveTo(x + 3, ty); c.lineTo(x + 3 + tl, ty); c.stroke(); }
+  } else if (shape === 'bar'){
+    c.fillStyle = ph.fill || acc; rr(c, x, y, w, h, h / 2); c.fill();
+  } else if (shape === 'face'){
+    const r = Math.min(w, h) / 2 - 4, cx = x + w / 2, cy = y + h / 2;
+    c.fillStyle = ph.fill || '#ffffff'; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); c.lineWidth = 6; c.strokeStyle = ink; c.stroke();
+    c.lineWidth = 7; c.beginPath();
+    c.moveTo(cx - r * 0.5, cy - r * 0.15); c.lineTo(cx - r * 0.18, cy - r * 0.15);
+    c.moveTo(cx + r * 0.18, cy - r * 0.15); c.lineTo(cx + r * 0.5, cy - r * 0.15);
+    c.moveTo(cx - r * 0.3, cy + r * 0.4); c.lineTo(cx + r * 0.3, cy + r * 0.4); c.stroke();
+  } else {
+    if (shape === 'circle'){ c.beginPath(); c.ellipse(x + w / 2, y + h / 2, w / 2 - 3, h / 2 - 3, 0, 0, Math.PI * 2); }
+    else rr(c, x + 3, y + 3, w - 6, h - 6, shape === 'round' ? Math.min(w, h) * 0.3 : 6);
+    c.fillStyle = ph.fill || 'rgba(224,17,95,0.07)'; c.fill();
+    c.setLineDash([14, 9]); c.strokeStyle = ph.fill ? ink : '#e0115f'; c.lineWidth = 4; c.stroke(); c.setLineDash([]);
+    const fs = clamp(Math.min(w, h) * 0.14, 14, 40);
+    c.fillStyle = ink; c.globalAlpha *= 0.75; c.font = `700 ${fs}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(id, x + w / 2, y + h / 2, w - 12);
+  }
+  c.restore();
+}
+function drawTag(c, id, x, y){
+  if (!state.showLabels) return;
+  c.save(); c.font = '700 22px system-ui, sans-serif'; c.textBaseline = 'top';
+  const txt = id + ' · ' + tr('placeholder'), tw = c.measureText(txt).width;
+  c.fillStyle = 'rgba(224,17,95,0.9)'; c.fillRect(x, y, tw + 14, 30); c.fillStyle = '#fff'; c.fillText(txt, x + 7, y + 4);
+  c.restore();
+}
+function drawPartAt(c, id, x, y, anchor, noTag){
+  const { w, h } = partSize(id), left = x - w * anchor[0], top = y - h * anchor[1], im = images[id];
+  if (im) c.drawImage(im.img, left, top, w, h);
+  else { drawPlaceholder(c, id, left, top, w, h); if (!noTag && shapeOf(id) !== 'box') drawTag(c, id, left, top - 34); }
+}
+function shakeOffset(L, t){
+  if (!L.shakeWhile || !data.compare) return [0, 0];
+  const it = itemFor(L.shakeWhile); if (!it) return [0, 0];
+  if (t <= data.compare.printStart || t >= it.stopAt) return [0, 0];
+  const a = data.compare.shake || 0;
+  return [a * Math.sin(t * 197), a * 0.5 * Math.sin(t * 131 + 1.3)];
+}
+
+/* ---------- transforms ---------- */
+function xform(L, t, depth){
+  depth = depth || 0;
+  let x = prop(L, 'x', t, 0), y = prop(L, 'y', t, 0), s = prop(L, 'scale', t, 1), r = prop(L, 'rotation', t, 0), o = prop(L, 'opacity', t, 1);
+  const sh = shakeOffset(L, t); x += sh[0]; y += sh[1];
+  const P = L.parent && layerById[L.parent];
+  if (P && depth < 8){
+    const pt = L.detachAt != null ? Math.min(t, L.detachAt) : t;
+    const px = xform(P, pt, depth + 1), cs = Math.cos(px.r * DEG), sn = Math.sin(px.r * DEG), lx = x * px.s, ly = y * px.s;
+    x = px.x + lx * cs - ly * sn; y = px.y + lx * sn + ly * cs; s *= px.s; r += px.r; o *= px.o;
+  }
+  return { x, y, s, r, o };
+}
+function boxOf(X, x0, y0, x1, y1){
+  const cs = Math.cos(X.r * DEG), sn = Math.sin(X.r * DEG);
+  const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([px, py]) => [X.x + (px * cs - py * sn) * X.s, X.y + (px * sn + py * cs) * X.s]);
+  return [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
+}
+function enter(c, X, flip){ c.save(); c.translate(X.x, X.y); if (X.r) c.rotate(X.r * DEG); c.scale(X.s * (flip ? -1 : 1), X.s); }
+function wrapLines(c, text, maxW){
+  const words = String(text).split(' '), lines = []; let cur = '';
+  words.forEach(w => { const tryL = cur ? cur + ' ' + w : w; if (c.measureText(tryL).width > maxW && cur){ lines.push(cur); cur = w; } else cur = tryL; });
+  if (cur) lines.push(cur); return lines;
+}
+
+/* ---------- cut render ---------- */
+function drawLayer(c, L, t, X){
+  const ink = data.ink || '#111';
+  if (L.type === 'part'){
+    const pid = partAt(L, t); if (!pid) return null;
+    const { w, h } = partSize(pid), a = L.anchor || [0.5, 0.5];
+    enter(c, X, L.flipX); drawPartAt(c, pid, 0, 0, a); c.restore();
+    return boxOf(X, -w * a[0], -h * a[1], w * (1 - a[0]), h * (1 - a[1]));
+  }
+  if (L.type === 'strip'){
+    const it = itemFor(L.item); if (!it) return null;
+    const C = data.compare, { w, h: tile } = partSize(L.part), x = L.x ?? it.x, top = C.originY;
+    const len = clamp((t - C.printStart) * derived.speed, 0, it.length);
+    if (len <= 0) return null;
+    const lead = top + len;
+    c.save(); c.beginPath(); c.rect(x - w / 2, top, w, len); c.clip();
+    for (let y = lead - tile; y + tile > top; y -= tile) drawPartAt(c, L.part, x - w / 2, y, [0, 0], true);
+    if (!images[L.part]){ c.strokeStyle = ink; c.lineWidth = 5; c.beginPath(); c.moveTo(x - w / 2, lead - 2.5); c.lineTo(x + w / 2, lead - 2.5); c.stroke(); }
+    c.restore();
+    if (!images[L.part] && L.item === derived.items[0].id) drawTag(c, L.part, x - w / 2, top + 8);
+    return [x - w / 2, top, x + w / 2, lead];
+  }
+  if (L.type === 'mark'){
+    const it = itemFor(L.item); if (!it) return null;
+    const { w, h } = partSize(L.part), M = { x: X.x, y: data.compare.originY + it.length, s: X.s, r: X.r };
+    enter(c, M); drawPartAt(c, L.part, 0, 0, [0.5, 0.5]); c.restore();
+    return boxOf(M, -w / 2, -h / 2, w / 2, h / 2);
+  }
+  if (L.type === 'text'){
+    enter(c, X); c.font = fontOf(L.weight, L.size); c.fillStyle = L.color || ink;
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(L.text, 0, 0); const tw = c.measureText(L.text).width; c.restore();
+    return boxOf(X, -tw / 2, -L.size * 0.6, tw / 2, L.size * 0.6);
+  }
+  if (L.type === 'card'){
+    const w = L.w, h = L.h;
+    enter(c, X);
+    rr(c, -w / 2, -h / 2, w, h, L.radius ?? 24); c.fillStyle = L.fill || '#ffffff'; c.fill(); c.lineWidth = L.stroke ?? 5; c.strokeStyle = ink; c.stroke();
+    const lines = L.lines || [], lh = lines.map(l => l.size * 1.3), tot = lh.reduce((a, b) => a + b, 0);
+    c.textAlign = L.align === 'left' ? 'left' : 'center'; c.textBaseline = 'middle';
+    const tx = L.align === 'left' ? -w / 2 + 40 : 0; let yy = -tot / 2;
+    lines.forEach((l, i) => { c.font = fontOf(l.weight, l.size); c.fillStyle = l.color || ink; c.fillText(l.text, tx, yy + lh[i] / 2); yy += lh[i]; });
+    c.restore();
+    return boxOf(X, -w / 2, -h / 2, w / 2, h / 2);
+  }
+  if (L.type === 'speaker'){
+    const w = L.w, h = L.h, x0 = -w / 2, y0 = -h / 2;
+    enter(c, X);
+    rr(c, x0, y0, w, h, 24); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 5; c.strokeStyle = ink; c.stroke();
+    c.beginPath(); c.moveTo(x0 + h, y0); c.lineTo(x0 + h, y0 + h); c.stroke();
+    const ps = partSize(L.part), fs = (h - 62) / Math.max(ps.w, ps.h);
+    c.save(); c.translate(x0 + h / 2, y0 + (h - 36) / 2 + 2); c.scale(fs, fs); drawPartAt(c, L.part, 0, 0, [0.5, 0.5], true); c.restore();
+    c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = fontOf(800, 28); c.fillText(L.name || '', x0 + h / 2, y0 + h - 22);
+    c.textAlign = 'left'; c.font = fontOf(L.weight, L.size); c.fillText(L.text, x0 + h + 36, 0);
+    c.restore();
+    return boxOf(X, x0, y0, -x0, -y0);
+  }
+  if (L.type === 'subtitle'){
+    const cur = (L.lines || []).find(l => t >= l[0] && t < l[1]); if (!cur) return null;
+    const fade = clamp(Math.min((t - cur[0]) / 0.12, (cur[1] - t) / 0.12), 0, 1);
+    const size = L.size || 46, pad = 22, maxW = L.maxWidth || 900, who = cur[2] ? cur[2] + ': ' : '';
+    c.save(); c.globalAlpha *= fade; c.font = fontOf(L.weight || 700, size);
+    const lines = wrapLines(c, who + cur[3], maxW), lw = Math.max(...lines.map(l => c.measureText(l).width)), lh = size * 1.25;
+    const bw = lw + pad * 2, bh = lines.length * lh + pad * 1.4;
+    c.restore(); c.save(); c.globalAlpha *= fade;
+    enter(c, X);
+    rr(c, -bw / 2, -bh / 2, bw, bh, 18); c.fillStyle = L.fill || 'rgba(255,255,255,0.94)'; c.fill(); c.lineWidth = 4; c.strokeStyle = ink; c.stroke();
+    c.font = fontOf(L.weight || 700, size); c.textBaseline = 'middle'; c.textAlign = 'left';
+    lines.forEach((ln, i) => {
+      const ly = -bh / 2 + pad * 0.7 + lh * (i + 0.5); let lx = -lw / 2;
+      if (i === 0 && who && ln.startsWith(who)){ c.fillStyle = (L.colors && L.colors[cur[2]]) || data.accent || '#e0201b'; c.fillText(who, lx, ly); lx += c.measureText(who).width; ln = ln.slice(who.length); }
+      c.fillStyle = L.color || ink; c.fillText(ln, lx, ly);
+    });
+    c.restore(); c.restore();
+    return boxOf(X, -bw / 2, -bh / 2, bw / 2, bh / 2);
+  }
+  return null;
+}
+const TEXTY = { text: 1, card: 1, speaker: 1, subtitle: 1 };
+function renderCut(c, t){
+  const W = data.canvas.width, H = data.canvas.height;
+  if (cutCv.width !== W || cutCv.height !== H){ cutCv.width = W; cutCv.height = H; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  c.fillStyle = data.canvas.background || '#ffffff'; c.fillRect(0, 0, W, H);
+  const cam = data.camera || {};
+  const cx = track(cam.x, t, W / 2), cy = track(cam.y, t, H / 2), cs = track(cam.scale, t, 1);
+  const world = [cs, W / 2 - cx * cs, H / 2 - cy * cs], ident = [1, 0, 0];
+  const boxes = [];
+  for (const L of data.layers){
+    const X = xform(L, t);
+    if (X.o <= 0.001) continue;
+    const m = L.space === 'screen' ? ident : world;
+    c.setTransform(m[0], 0, 0, m[0], m[1], m[2]); c.globalAlpha = clamp(X.o, 0, 1);
+    const b = drawLayer(c, L, t, X);
+    if (b) boxes.push({ id: L.id, type: L.type, name: L.text || (L.type === 'subtitle' ? tr('subtitle') : L.id), text: !!TEXTY[L.type], box: [b[0] * m[0] + m[1], b[1] * m[0] + m[2], b[2] * m[0] + m[1], b[3] * m[0] + m[2]] });
+  }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
+  return boxes;
+}
+
+/* ---------- framing ---------- */
+const framing = () => data.framing || {};
+function longform(){ return Object.assign({ width: 1920, height: 1080, actionSafe: 0.93, titleSafe: 0.9 }, framing().longform || {}); }
+function shortsSize(){ const s = framing().shortsSize || {}; return { w: s.width || 1080, h: s.height || 1920 }; }
+function currentZones(){
+  const sh = framing().shorts || {}, p = sh[state.platform] || Object.values(sh)[0];
+  return p ? p.zones || [] : [];
+}
+function cropCX(){ return state.cropX ?? (framing().cropCenter || {}).x ?? data.canvas.width / 2; }
+function cropCY(){ return state.cropY ?? (framing().cropCenter || {}).y ?? longform().cropCenterY ?? data.canvas.height / 2; }
+function target(key){ if (key === 'shorts'){ const s = shortsSize(); return { key, w: s.w, h: s.h }; } const l = longform(); return { key, w: l.width, h: l.height }; }
+function place(tg, mode){
+  const W = data.canvas.width, H = data.canvas.height;
+  const s = mode === 'crop' ? Math.max(tg.w / W, tg.h / H) : Math.min(tg.w / W, tg.h / H);
+  let ox = (tg.w - W * s) / 2, oy = (tg.h - H * s) / 2;
+  if (W * s > tg.w + 0.5) ox = clamp(tg.w / 2 - cropCX() * s, tg.w - W * s, 0);
+  if (H * s > tg.h + 0.5) oy = clamp(tg.h / 2 - cropCY() * s, tg.h - H * s, 0);
+  return { s, ox, oy };
+}
+const sameAspect = tg => Math.abs(tg.w / tg.h - data.canvas.width / data.canvas.height) < 0.01;
+const overlap = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+const MODE = { fit: tr('fit'), crop: tr('crop') };
+function targetIssues(boxes, key, mode){
+  const out = [], tg = target(key), p = place(tg, mode), W = data.canvas.width, H = data.canvas.height;
+  const types = framing().checkTypes || ['text', 'card', 'speaker', 'subtitle', 'mark'];
+  const lf = longform(), ts = [tg.w * (1 - lf.titleSafe) / 2, tg.h * (1 - lf.titleSafe) / 2];
+  const kind = tr(key === 'shorts' ? 'shorts' : 'long') + ' (' + MODE[mode] + ')';
+  boxes.forEach(b => {
+    if (!types.includes(b.type)) return;
+    const cb = [Math.max(0, b.box[0]), Math.max(0, b.box[1]), Math.min(W, b.box[2]), Math.min(H, b.box[3])];
+    if (cb[0] >= cb[2] || cb[1] >= cb[3]) return;
+    const m = [cb[0] * p.s + p.ox, cb[1] * p.s + p.oy, cb[2] * p.s + p.ox, cb[3] * p.s + p.oy];
+    if (!overlap(m, [0, 0, tg.w, tg.h])){ out.push({ b, m, key, kind, target: tr('offscreen') }); return; }
+    if (m[0] < -0.5 || m[1] < -0.5 || m[2] > tg.w + 0.5 || m[3] > tg.h + 0.5) out.push({ b, m, key, kind, target: tr('partCut') });
+    if (key === 'shorts') currentZones().forEach(z => { if (overlap(m, [z.x, z.y, z.x + z.w, z.y + z.h])) out.push({ b, m, key, kind, target: z.name }); });
+    if (key === 'long' && b.text && (m[0] < ts[0] || m[1] < ts[1] || m[2] > tg.w - ts[0] || m[3] > tg.h - ts[1])) out.push({ b, m, key, kind, target: tr('outsideTitleSafe') });
+  });
+  return out;
+}
+const frameIssues = boxes => targetIssues(boxes, 'shorts', state.shortsMode).concat(targetIssues(boxes, 'long', state.longMode));
+
+/* ---------- canvases ---------- */
+function sizeCanvas(cv, w, h){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  cv._css = { w, h, dpr };
+}
+function ctxOf(cv){ const c = cv.getContext('2d'); c.setTransform(cv._css.dpr, 0, 0, cv._css.dpr, 0, 0); c.imageSmoothingQuality = 'high'; return c; }
+function visibleFigs(){
+  const v = state.view, out = [];
+  if (v === 'shorts') out.push(state.shortsMode === 'crop' ? 'sc' : 'sf');
+  else if (v === 'long') out.push(state.longMode === 'crop' ? 'lc' : 'lf');
+  else if (v === 'all'){ out.push('sf'); if (!sameAspect(target('shorts'))) out.push('sc'); out.push('lf'); if (!sameAspect(target('long'))) out.push('lc'); }
+  return out;
+}
+function layoutStage(){
+  const v = state.view, st = $('#stage'), vis = visibleFigs();
+  $('#phones').hidden = v !== 'phone'; st.hidden = v === 'phone';
+  ['sf', 'sc', 'lf', 'lc'].forEach(k => { $('#fig-' + k).hidden = !vis.includes(k); });
+  $('#col-short').hidden = !vis.some(k => k[0] === 's'); $('#col-long').hidden = !vis.some(k => k[0] === 'l');
+  if (v === 'phone'){ layoutPhones(); return; }
+  const W = st.clientWidth, H = st.clientHeight, cap = 24, gap = 14;
+  const ns = vis.filter(k => k[0] === 's').length, nl = vis.length - ns;
+  let used = 0;
+  if (ns){
+    let hs = H - cap, ws = hs * 9 / 16; const room = nl ? W * 0.5 : W;
+    if (ns * ws + (ns - 1) * gap > room){ ws = (room - (ns - 1) * gap) / ns; hs = ws * 16 / 9; }
+    vis.filter(k => k[0] === 's').forEach(k => sizeCanvas(CV[k], ws, hs));
+    used = ns * ws + (ns - 1) * gap + (nl ? gap : 0);
+  }
+  if (nl){
+    const R = W - used, each = (H - (nl - 1) * gap) / nl - cap; let w = R, h = w * 9 / 16;
+    if (h > each){ h = each; w = h * 16 / 9; }
+    vis.filter(k => k[0] === 'l').forEach(k => sizeCanvas(CV[k], w, h));
+  }
+}
+function layoutPhones(){
+  const p = state.pxPerMm, s = data.screens || {}, pw = s.phoneWidthMm || 65, ph = s.phoneHeightMm || 141;
+  sizeCanvas(phShorts, pw * p, ph * p); sizeCanvas(phPortrait, pw * p, ph * p); sizeCanvas(phLand, ph * p, pw * p);
+  const cb = $('#card-box'); cb.style.width = 85.6 * p + 'px'; cb.style.height = 53.98 * p + 'px';
+  $('#cal').value = p; $('#cal-val').textContent = p.toFixed(2) + ' px/mm';
+}
+function drawTarget(c, x, y, w, h, key, mode, overlays, labels){
+  const tg = target(key), k = w / tg.w, p = place(tg, mode), W = data.canvas.width, H = data.canvas.height;
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.fillStyle = state.pillar; c.fillRect(x, y, w, h);
+  c.drawImage(cutCv, x + p.ox * k, y + p.oy * k, W * p.s * k, H * p.s * k);
+  c.restore();
+  if (!overlays) return;
+  if (key === 'shorts' && state.showZones){
+    c.save();
+    currentZones().forEach(z => {
+      const zx = x + z.x * k, zy = y + z.y * k, zw = z.w * k, zh = z.h * k;
+      c.fillStyle = 'rgba(224,17,95,0.2)'; c.fillRect(zx, zy, zw, zh);
+      c.setLineDash([6, 4]); c.strokeStyle = 'rgba(255,80,140,0.95)'; c.lineWidth = 1.5; c.strokeRect(zx + 0.5, zy + 0.5, zw - 1, zh - 1);
+      if (labels){ c.setLineDash([]); c.fillStyle = '#fff'; c.font = '600 12px system-ui, sans-serif'; c.textBaseline = 'top'; c.fillText(z.name, zx + 4, zy + 4); }
+    });
+    c.restore();
+  }
+  if (key === 'long' && state.showSafe) drawSafe(c, x, y, w, h);
+  if (mode === (key === 'shorts' ? state.shortsMode : state.longMode)){
+    c.save(); c.strokeStyle = '#ff3030'; c.lineWidth = 2.5;
+    hitsNow.filter(hh => hh.key === key).forEach(hh => { const m = hh.m; c.strokeRect(x + m[0] * k, y + m[1] * k, (m[2] - m[0]) * k, (m[3] - m[1]) * k); });
+    c.restore();
+  }
+}
+function drawSafe(c, x, y, w, h){
+  const lf = longform();
+  c.save();
+  [[lf.actionSafe, 'action safe', 'rgba(0,220,255,0.9)', [6, 4]], [lf.titleSafe, 'title safe', 'rgba(255,205,0,0.95)', [2, 3]]].forEach(([f, n, col, dash], i) => {
+    const mx = w * (1 - f) / 2, my = h * (1 - f) / 2;
+    c.setLineDash(dash); c.strokeStyle = col; c.lineWidth = 1.2; c.strokeRect(x + mx, y + my, w - 2 * mx, h - 2 * my);
+    c.setLineDash([]); c.fillStyle = col; c.font = '600 11px system-ui, sans-serif'; c.textBaseline = 'top'; c.fillText(n, x + mx + 4, y + my + 3 + i * 14);
+  });
+  c.restore();
+}
+const FIG = { sf: ['shorts', 'fit'], sc: ['shorts', 'crop'], lf: ['long', 'fit'], lc: ['long', 'crop'] };
+function drawAll(){
+  const boxes = renderCut(cutCtx, state.t);
+  hitsNow = frameIssues(boxes);
+  if (state.view === 'phone') drawPhones();
+  else visibleFigs().forEach(k => { const cv = CV[k], c = ctxOf(cv); drawTarget(c, 0, 0, cv._css.w, cv._css.h, FIG[k][0], FIG[k][1], true, true); });
+  updateTransport(); updateIssuesNow();
+}
+function drawPhones(){
+  const sz = shortsSize();
+  let c = ctxOf(phShorts), { w, h } = phShorts._css;
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  let tw = w, th = w * sz.h / sz.w; if (th > h){ th = h; tw = h * sz.w / sz.h; }
+  drawTarget(c, (w - tw) / 2, (h - th) / 2, tw, th, 'shorts', state.shortsMode, true, false);
+  c = ctxOf(phPortrait); ({ w, h } = phPortrait._css);
+  c.fillStyle = '#0f0f10'; c.fillRect(0, 0, w, h);
+  const top = h * 0.055, vh = w * 9 / 16;
+  drawTarget(c, 0, top, w, vh, 'long', state.longMode, false);
+  c.fillStyle = '#2a2b30';
+  [[0.86, 0.018], [0.55, 0.014], [0.7, 0.014]].forEach(([fw, fh], i) => { rr(c, w * 0.05, top + vh + h * 0.03 + i * h * 0.035, w * fw, h * fh, 3); c.fill(); });
+  for (let i = 0; i < 3; i++){ rr(c, w * 0.05, top + vh + h * 0.16 + i * h * 0.17, w * 0.9, w * 0.9 * 9 / 16 * 0.55, 6); c.fill(); }
+  c = ctxOf(phLand); ({ w, h } = phLand._css);
+  c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  const vw = Math.min(w, h * 16 / 9), vhh = vw * 9 / 16;
+  drawTarget(c, (w - vw) / 2, (h - vhh) / 2, vw, vhh, 'long', state.longMode, false);
+}
+
+/* ---------- transport + audio ---------- */
+function playRange(){
+  const b = state.loopBeat != null && data.beats ? data.beats[state.loopBeat] : null;
+  return b ? [b.t, b.end] : [data.time.start, data.time.end];
+}
+function audioStart(){ return (data.audio && data.audio.start != null) ? data.audio.start : data.time.start; }
+function audioSync(force){
+  const A = state.audio; if (!A) return;
+  const at = state.t - audioStart();
+  if (!state.playing || at < 0 || (A.el.duration && at > A.el.duration)){ if (!A.el.paused) A.el.pause(); return; }
+  A.el.playbackRate = state.speed;
+  if (force || Math.abs(A.el.currentTime - at) > 0.12) A.el.currentTime = at;
+  if (A.el.paused) A.el.play().catch(() => {});
+}
+function setPlaying(on){
+  state.playing = on;
+  $('#ico').setAttribute('d', on ? 'M4 2h4v14H4zM10 2h4v14h-4z' : 'M4 2l12 7-12 7z');
+  $('#btn-play').setAttribute('aria-label', on ? tr('pause') : tr('play'));
+  audioSync(true);
+}
+function seek(t){ state.t = clamp(t, data.time.start, data.time.end); dirty = true; audioSync(true); }
+function frameStep(n){ setPlaying(false); const fps = data.time.fps || 30; seek(Math.round((state.t - data.time.start) * fps + n) / fps + data.time.start); }
+function updateTransport(){
+  const fps = data.time.fps || 30;
+  $('#scrub').value = state.t;
+  $('#time').textContent = state.t.toFixed(2) + 's · f' + Math.round((state.t - data.time.start) * fps);
+  (data.beats || []).forEach((b, i) => { const el = document.getElementById('beat-' + i); if (el) el.classList.toggle('cur', state.t >= b.t && state.t < b.end + (i === data.beats.length - 1 ? 0.001 : 0)); });
+}
+let last = performance.now();
+function tick(now){
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (state.playing){
+    const [a, b] = playRange(); let t = state.t + dt * state.speed, wrapped = false;
+    if (t >= b){ if (state.loop || state.loopBeat != null){ t = a + ((t - b) % Math.max(0.001, b - a)); wrapped = true; } else { t = b; setPlaying(false); } }
+    if (t < a) t = a;
+    state.t = t; dirty = true; audioSync(wrapped);
+  }
+  if (dirty){ dirty = false; drawAll(); }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- image analysis ---------- */
+function trimImage(img){
+  const ow = img.naturalWidth, oh = img.naturalHeight, cv = document.createElement('canvas'); cv.width = ow; cv.height = oh;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  let d; try { d = x.getImageData(0, 0, ow, oh).data; } catch(e){ return null; }
+  let minX = ow, minY = oh, maxX = -1, maxY = -1;
+  for (let yy = 0; yy < oh; yy++){ const row = yy * ow * 4; for (let xx = 0; xx < ow; xx++){ if (d[row + xx * 4 + 3] > 8){ if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy; } } }
+  if (maxX < 0) return null;
+  const pad = 2; minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad); maxX = Math.min(ow - 1, maxX + pad); maxY = Math.min(oh - 1, maxY + pad);
+  const w = maxX - minX + 1, h = maxY - minY + 1;
+  if (w === ow && h === oh) return null;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  out.getContext('2d').drawImage(cv, minX, minY, w, h, 0, 0, w, h);
+  return { canvas: out, w, h, x: minX, y: minY };
+}
+function analyze(img, iw, ih){
+  const max = 600, sc = Math.min(1, max / Math.max(iw, ih));
+  const w = Math.max(1, Math.round(iw * sc)), h = Math.max(1, Math.round(ih * sc));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h);
+  let d;
+  try { d = x.getImageData(0, 0, w, h).data; } catch(e){ return null; }
+  let clear = 0, minX = w, minY = h, maxX = -1, maxY = -1;
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++){
+    const a = d[(yy * w + xx) * 4 + 3];
+    if (a < 250) clear++;
+    if (a > 16){ if (xx < minX) minX = xx; if (xx > maxX) maxX = xx; if (yy < minY) minY = yy; if (yy > maxY) maxY = yy; }
+  }
+  const dark = i => d[i + 3] > 128 && (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) < 110;
+  const runs = [], lim = Math.max(4, Math.min(w, h) / 4);
+  const scan = (n, len, idx) => { for (let k = 1; k <= 24; k++){ const p = Math.floor(k * n / 25); let r = 0; for (let q = 0; q < len; q++){ if (dark(idx(p, q))) r++; else { if (r > 0 && r < lim) runs.push(r); r = 0; } } } };
+  scan(h, w, (p, q) => (p * w + q) * 4);
+  scan(w, h, (p, q) => (q * w + p) * 4);
+  runs.sort((a, b) => a - b);
+  const med = runs.length ? runs[Math.floor(runs.length / 2)] : 0;
+  const pad = maxX < 0 ? 0 : Math.max(minX / w, minY / h, (w - 1 - maxX) / w, (h - 1 - maxY) / h);
+  return { alpha: clear / (w * h) > 0.01, stroke: med / sc, pad };
+}
+
+/* ---------- side panels ---------- */
+function maxCamScale(){ const k = data.camera && data.camera.scale; return k && k.length ? Math.max(...k.map(v => v[1])) : 1; }
+function phoneW(){ return (data.screens && data.screens.phoneWidthMm) || 65; }
+function partUsage(id){
+  const fps = data.time.fps || 30, uses = data.layers.filter(L => partsOf(L).includes(id));
+  let first = null, lastT = null;
+  for (let f = 0; f <= Math.round((data.time.end - data.time.start) * fps); f++){
+    const t = data.time.start + f / fps;
+    const on = uses.some(L => (L.type === 'speaker' || L.type === 'strip' || L.type === 'mark' || partAt(L, t) === id) && xform(L, t).o > 0.001 && (L.type !== 'strip' || (itemFor(L.item) && t > data.compare.printStart)));
+    if (on){ if (first == null) first = t; lastT = t; }
+  }
+  return { count: uses.length, first, last: lastT };
+}
+function partReport(id){
+  const p = data.parts[id], im = images[id], lines = [], warns = [];
+  const u = partUsage(id);
+  lines.push(tr('used', u.count, u.first != null ? u.first.toFixed(2) : null, u.last != null ? u.last.toFixed(2) : null));
+  lines.push(tr('sizeInCut', p.width, p.height || '?'));
+  if (im){
+    lines.push(im.trim ? tr('sourceTrim', im.ow, im.oh, im.w, im.h, esc(im.name)) : tr('source', im.w, im.h, esc(im.name)));
+    const need = Math.ceil(p.width * maxCamScale());
+    if (im.w < p.width) warns.push(tr('lowRes', p.width));
+    else if (im.w < need && u.count) warns.push(tr('zoomRes', maxCamScale(), need));
+    if (p.height && shapeOf(id) !== 'lined' && !data.layers.some(L => L.type === 'strip' && L.part === id)){
+      const r1 = im.w / im.h, r2 = p.width / p.height;
+      if (Math.abs(r1 / r2 - 1) > 0.12) warns.push(tr('aspect', p.width, p.height, Math.round(partSize(id).h)));
+    }
+    const st = im.stats;
+    if (st){
+      if (p.transparent !== false && !st.alpha) warns.push(tr('notTransparent'));
+      if (p.transparent !== false && st.pad > 0.15) warns.push(tr('bigMargin'));
+      if (st.stroke){
+        const cut = st.stroke * p.width / im.w;
+        lines.push(tr('lineWeight', cut.toFixed(1), (cut * place(target('shorts'), state.shortsMode).s * phoneW() / shortsSize().w).toFixed(2)));
+      }
+    }
+  }
+  return { lines, warns };
+}
+function drawThumb(cv, id){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2); cv.width = 92 * dpr; cv.height = 92 * dpr;
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const { w, h } = partSize(id), s = Math.min(80 / w, 80 / h);
+  c.save(); c.translate(46, 46); c.scale(s, s); drawPartAt(c, id, 0, 0, [0.5, 0.5], true); c.restore();
+}
+function renderParts(){
+  const box = $('#parts-list'); box.innerHTML = '';
+  Object.entries(data.parts).forEach(([id, p]) => {
+    const im = images[id], rep = partReport(id);
+    const el = document.createElement('div'); el.className = 'part'; el.dataset.part = id;
+    el.innerHTML = `<canvas class="thumb"></canvas><div>
+      <h3>${esc(p.label || id)} <code>${esc(id)}</code> <span class="chip ${im ? (rep.warns.length ? 'warn' : 'ok') : 'bad'}">${im ? (rep.warns.length ? tr('chipCheck') : tr('chipOk')) : tr('chipNone')}</span></h3>
+      <p>${esc(p.note || '')}</p>
+      <ul>${rep.lines.map(l => `<li>${l}</li>`).join('')}${rep.warns.map(l => `<li class="w">${esc(l)}</li>`).join('')}</ul>
+      <div class="acts"><label class="btn">${tr('pickFile')}<input type="file" accept="image/png,image/*" data-part="${esc(id)}"></label>${im ? `<button data-clear="${esc(id)}">${tr('remove')}</button>` : ''}</div>
+    </div>`;
+    drawThumb(el.querySelector('canvas'), id);
+    box.appendChild(el);
+  });
+}
+function renderAudio(){
+  const A = state.audio;
+  $('#audio-box').innerHTML = `<b>${tr('audio')}</b> ${A ? esc(A.name) + (A.el.duration ? ` · ${A.el.duration.toFixed(1)}s` : '') : tr('noAudio')}
+    <div class="row" style="margin:6px 0 0"><label>${tr('audioStart')[0]} <input type="number" id="audio-start" step="0.05" value="${audioStart()}">${tr('audioStart')[1]}</label>${A ? `<button id="audio-clear">${tr('remove')}</button>` : ''}</div>`;
+}
+function renderBeats(){
+  $('#beats').innerHTML = (data.beats || []).map((b, i) => `<li><button class="beat" id="beat-${i}" data-seek="${b.t}"><span class="tt">${b.t.toFixed(2)}–${b.end.toFixed(2)}s</span><span>${esc(b.text)}${b.sfx ? `<small>SFX: ${esc(b.sfx)}</small>` : ''}</span></button><button class="loopb${state.loopBeat === i ? ' on' : ''}" data-loop="${i}" aria-label="${tr('loopBeat')}">↻</button></li>`).join('');
+  const span = data.time.end - data.time.start;
+  $('#marks').innerHTML = (data.beats || []).map(b => `<span data-seek="${b.t}" style="left:${(b.t - data.time.start) / span * 100}%">${b.t}</span>`).join('');
+}
+function renderFacts(){
+  const items = derived.items, facts = [];
+  facts.push([`${data.canvas.width}×${data.canvas.height}`, tr('canvas')]);
+  facts.push([`${(data.time.end - data.time.start).toFixed(2)}s`, `${data.time.start}–${data.time.end}s · ${data.time.fps || 30}fps`]);
+  facts.push([`${data.layers.length}`, tr('layers')]);
+  facts.push([`${Object.keys(data.parts).length}`, tr('partsToDraw')]);
+  items.forEach(i => facts.push([`${i.length.toFixed(1)}px`, tr('itemLen', esc(i.label), i.stopAt.toFixed(3))]));
+  if (items.length > 1){
+    const s = itemFor('shortest'), l = itemFor('longest');
+    facts.push([`${(s.length / l.length * 100).toFixed(2)}%`, tr('ratio', esc(s.label), esc(l.label))]);
+  }
+  $('#facts').innerHTML = facts.map(f => `<div class="fact"><b>${f[0]}</b><span>${f[1]}</span></div>`).join('');
+  const pills = [`${data.canvas.width}×${data.canvas.height}`, `${data.time.start}–${data.time.end}s`];
+  if (items.length > 1) pills.push(`<b>${(itemFor('shortest').length / itemFor('longest').length * 100).toFixed(2)}%</b>`);
+  $('#pills').innerHTML = pills.map(p => `<span class="pill">${p}</span>`).join('');
+  $('#cut-name').textContent = [data.episode, data.cut ? data.cut + tr('cutSuffix') : ''].filter(Boolean).join(' · ');
+}
+function textSizes(){
+  const out = [];
+  data.layers.forEach(L => {
+    if (L.type === 'text') out.push({ name: L.text, size: L.size * (L.space === 'screen' ? 1 : 1) });
+    if (L.type === 'card') (L.lines || []).forEach(l => out.push({ name: l.text, size: l.size }));
+    if (L.type === 'speaker') out.push({ name: L.text, size: L.size });
+    if (L.type === 'subtitle') out.push({ name: tr('subtitle'), size: L.size || 46 });
+  });
+  return out;
+}
+function grade(v, good, bad){ return v >= good ? 'ok' : v >= bad ? 'warn' : 'bad'; }
+function renderReadability(){
+  const s = data.screens || {}, pw = phoneW(), lw = s.laptopPlayerWidthMm || 250, lf = longform(), ss = shortsSize();
+  const pS = place(target('shorts'), state.shortsMode).s, pL = place(target('long'), state.longMode).s;
+  const dests = [
+    [tr('dShortsPhone', MODE[state.shortsMode]), pS * pw / ss.w],
+    [tr('dLaptop', MODE[state.longMode]), pL * lw / lf.width],
+    [tr('dLand', MODE[state.longMode]), pL * pw / lf.height],
+    [tr('dPortrait', MODE[state.longMode]), pL * pw / lf.width]
+  ];
+  const stroke = state.stroke ?? 6, ts = textSizes(), small = ts.reduce((a, b) => b.size < a.size ? b : a, ts[0] || { name: '-', size: 0 });
+  $('#read-table').innerHTML = `<thead><tr><th>${tr('where')}</th><th>${tr('line', stroke)}</th><th>${tr('smallest')}</th></tr></thead><tbody>` +
+    dests.map(([n, mm]) => {
+      const sm = stroke * mm, tm = small.size * mm;
+      return `<tr><td>${n}</td><td><span class="chip ${grade(sm, 0.2, 0.12)}">${sm.toFixed(2)}mm</span></td><td>${small.size ? `<span class="chip ${grade(tm, 2.6, 1.8)}">${tm.toFixed(1)}mm</span> <small>${esc(small.name)} (${small.size}px)</small>` : '-'}</td></tr>`;
+    }).join('') + '</tbody>';
+}
+function updateIssuesNow(){
+  const list = $('#issues-now');
+  if (!hitsNow.length){ list.innerHTML = `<li>${tr('nothingNow')}</li>`; return; }
+  list.innerHTML = hitsNow.map(h => `<li><span class="k">${esc(h.kind)}</span> · ${esc(h.b.name)} ↔ ${esc(h.target)}</li>`).join('');
+}
+function scanAll(){
+  const fps = data.time.fps || 30, n = Math.round((data.time.end - data.time.start) * fps), agg = new Map();
+  for (let f = 0; f <= n; f++){
+    const t = data.time.start + f / fps;
+    frameIssues(renderCut(cutCtx, t)).forEach(h => {
+      const k = h.kind + '|' + h.b.id + '|' + h.target;
+      const e = agg.get(k) || { kind: h.kind, name: h.b.name, target: h.target, ranges: [] };
+      const r = e.ranges[e.ranges.length - 1];
+      if (r && Math.abs(r[1] - (t - 1 / fps)) < 1e-6) r[1] = t; else e.ranges.push([t, t]);
+      agg.set(k, e);
+    });
+  }
+  const rows = [...agg.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.ranges[0][0] - b.ranges[0][0]);
+  $('#issues-all').innerHTML = rows.length ? rows.map(e => `<li><span class="k">${esc(e.kind)}</span> · ${esc(e.name)} ↔ ${esc(e.target)} <small>${e.ranges.map(r => r[0].toFixed(2) + '–' + r[1].toFixed(2) + 's').join(', ')}</small></li>`).join('') : `<li>${tr('nothingAll')}</li>`;
+  dirty = true;
+  return rows;
+}
+
+/* ---------- files ---------- */
+function toast(msg){ const el = $('#toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
+function matchPart(name){
+  const stem = name.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[\s-]+/g, '_');
+  return Object.keys(data.parts).sort((a, b) => b.length - a.length).find(id => stem === id.toLowerCase() || stem.includes(id.toLowerCase())) || null;
+}
+function prepare(rec){
+  const img = rec.orig, ow = img.naturalWidth, oh = img.naturalHeight, tr = state.trim ? trimImage(img) : null;
+  const src = tr ? tr.canvas : img, w = tr ? tr.w : ow, h = tr ? tr.h : oh;
+  const stats = analyze(src, w, h);
+  if (stats && tr) stats.alpha = true;
+  return Object.assign(rec, { img: src, w, h, ow, oh, trim: tr ? { x: tr.x, y: tr.y } : null, stats });
+}
+function loadFile(file, id){
+  const url = URL.createObjectURL(file), img = new Image();
+  img.onload = () => {
+    if (images[id] && images[id].url) URL.revokeObjectURL(images[id].url);
+    images[id] = prepare({ orig: img, url, name: file.name });
+    if (state.stroke == null && images[id].stats && images[id].stats.stroke){
+      state.stroke = Math.round(images[id].stats.stroke * data.parts[id].width / images[id].w * 2) / 2; $('#stroke').value = state.stroke;
+    }
+    renderParts(); renderReadability(); dirty = true;
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(tr('unreadable', file.name)); };
+  img.src = url;
+}
+function loadAudio(file){
+  if (state.audio){ state.audio.el.pause(); URL.revokeObjectURL(state.audio.url); }
+  const url = URL.createObjectURL(file), el = new Audio(url);
+  el.preload = 'auto';
+  state.audio = { el, url, name: file.name };
+  el.addEventListener('loadedmetadata', renderAudio);
+  renderAudio(); audioSync(true);
+}
+function takeFiles(files, forced){
+  const miss = [];
+  [...files].forEach(f => {
+    if (/\.json$/i.test(f.name)){ f.text().then(txt => { if (applyJson(txt, true)){ $('#json-editor').value = txt; toast(tr('opened', f.name)); } else toast(f.name + ': ' + $('#json-msg').textContent); }); return; }
+    if (/^audio\//.test(f.type) || /\.(mp3|wav|m4a|aac|ogg)$/i.test(f.name)){ loadAudio(f); return; }
+    if (!/^image\//.test(f.type) && !/\.png$/i.test(f.name)){ miss.push(f.name); return; }
+    const id = forced || matchPart(f.name);
+    if (id) loadFile(f, id); else miss.push(f.name);
+  });
+  $('#unmatched').innerHTML = miss.length ? `<p class="unmatched">${tr('unmatched', miss.map(esc).join(', '))}</p>` : '';
+}
+
+/* ---------- data ---------- */
+const LAYER_TYPES = ['part', 'strip', 'mark', 'text', 'card', 'speaker', 'subtitle'];
+function validate(d){
+  if (!d || typeof d !== 'object') return tr('vObj');
+  if (!d.canvas || !d.canvas.width || !d.canvas.height) return tr('vCanvas');
+  if (!d.time || !(d.time.end > d.time.start)) return tr('vTime');
+  if (!d.parts || typeof d.parts !== 'object') return tr('vParts');
+  if (!Array.isArray(d.layers)) return tr('vLayers');
+  const ids = d.compare && Array.isArray(d.compare.items) ? d.compare.items.map(i => i.id) : [];
+  const lids = new Set(d.layers.map(L => L.id));
+  for (const L of d.layers){
+    if (!LAYER_TYPES.includes(L.type)) return tr('vType', L.id, L.type, LAYER_TYPES.join(', '));
+    for (const pid of partsOf(L)) if (!d.parts[pid]) return tr('vPart', L.id, pid);
+    if ((L.type === 'strip' || L.type === 'mark') && !['shortest', 'longest'].includes(L.item) && !ids.includes(L.item)) return tr('vItem', L.id, L.item);
+    if (L.parent && !lids.has(L.parent)) return tr('vParent', L.id, L.parent);
+  }
+  return null;
+}
+function msg(text, ok){ const el = $('#json-msg'); el.textContent = text; el.className = ok ? 'ok' : 'bad'; }
+function applyJson(text, save){
+  let d;
+  try { d = JSON.parse(text); } catch(e){ msg(tr('jsonErr', e.message), false); return false; }
+  const err = validate(d); if (err){ msg(err, false); return false; }
+  const sameCut = data && data.id === d.id;
+  data = d; derived = derive(d); jsonText = text;
+  layerById = Object.fromEntries(d.layers.map(L => [L.id, L]));
+  if (save) store.set(dataKey(d), text);
+  if (state.loopBeat != null && !(d.beats && d.beats[state.loopBeat])) state.loopBeat = null;
+  if (!sameCut){ state.cropX = null; state.cropY = null; state.t = d.time.start; }
+  state.t = clamp(state.t, d.time.start, d.time.end);
+  rebuild();
+  return true;
+}
+function rebuild(){
+  const sc = $('#scrub'); sc.min = data.time.start; sc.max = data.time.end; sc.step = 1 / (data.time.fps || 30);
+  const sh = framing().shorts || {};
+  if (!sh[state.platform]) state.platform = Object.keys(sh)[0] || '';
+  $('#platform').innerHTML = Object.entries(sh).map(([k, v]) => `<option value="${esc(k)}"${k === state.platform ? ' selected' : ''}>${esc(v.label || k)}</option>`).join('') || `<option>${tr('none')}</option>`;
+  const cx = $('#crop-x'), cy = $('#crop-y'); cx.max = data.canvas.width; cy.max = data.canvas.height; cx.value = cropCX(); cy.value = cropCY();
+  $('#crop-val').textContent = `${Math.round(cropCX())}, ${Math.round(cropCY())}`;
+  $('#phone-w').value = phoneW();
+  if (state.stroke != null) $('#stroke').value = state.stroke; else $('#stroke').placeholder = '6';
+  renderParts(); renderBeats(); renderFacts(); renderReadability(); renderAudio();
+  $('#issues-all').innerHTML = '';
+  layoutStage(); dirty = true;
+}
+function openExample(i){
+  exampleIndex = i;
+  const ex = EXAMPLES[i]; let d = null; try { d = JSON.parse(ex.text); } catch(e){}
+  const saved = d ? store.get(dataKey(d)) : null;
+  let text = saved || ex.text;
+  if (!applyJson(text, false)){ text = ex.text; applyJson(text, false); }
+  $('#json-editor').value = text;
+}
+
+/* ---------- events ---------- */
+function bind(){
+  $('#example').innerHTML = EXAMPLES.map((e, i) => `<option value="${i}">${esc(e.name)}</option>`).join('');
+  $('#example').value = exampleIndex;
+  $('#example').addEventListener('change', e => { setPlaying(false); openExample(+e.target.value); msg('', true); });
+  $('#views').addEventListener('click', e => {
+    const b = e.target.closest('button[data-view]'); if (!b) return;
+    state.view = b.dataset.view; $$('#views button').forEach(x => x.classList.toggle('on', x === b)); layoutStage(); dirty = true;
+  });
+  $('#shorts-mode').addEventListener('change', e => { state.shortsMode = e.target.value; layoutStage(); renderReadability(); renderParts(); $('#issues-all').innerHTML = ''; dirty = true; });
+  $('#long-mode').addEventListener('change', e => { state.longMode = e.target.value; layoutStage(); renderReadability(); $('#issues-all').innerHTML = ''; dirty = true; });
+  $('#tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]'); if (!b) return;
+    $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+    $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + b.dataset.tab));
+  });
+  $('#btn-play').addEventListener('click', () => {
+    if (!state.playing){ const [a, b] = playRange(); if (state.t >= b - 1e-3 || state.t < a) state.t = a; }
+    setPlaying(!state.playing); dirty = true;
+  });
+  $('#btn-prev').addEventListener('click', () => frameStep(-1));
+  $('#btn-next').addEventListener('click', () => frameStep(1));
+  $('#scrub').addEventListener('input', e => { setPlaying(false); seek(parseFloat(e.target.value)); });
+  $('#loop').addEventListener('change', e => { state.loop = e.target.checked; });
+  $('#speed').addEventListener('change', e => { state.speed = parseFloat(e.target.value); audioSync(true); });
+  document.addEventListener('click', e => {
+    const s = e.target.closest('[data-seek]'); if (s){ setPlaying(false); seek(parseFloat(s.dataset.seek) + 0.0001); }
+    const l = e.target.closest('[data-loop]');
+    if (l){ const i = +l.dataset.loop; state.loopBeat = state.loopBeat === i ? null : i; renderBeats(); if (state.loopBeat != null){ seek(data.beats[i].t); setPlaying(true); } }
+    const c = e.target.closest('[data-clear]');
+    if (c){ const id = c.dataset.clear; if (images[id]) URL.revokeObjectURL(images[id].url); delete images[id]; renderParts(); renderReadability(); dirty = true; }
+    if (e.target.id === 'audio-clear' && state.audio){ state.audio.el.pause(); URL.revokeObjectURL(state.audio.url); state.audio = null; renderAudio(); }
+  });
+  document.addEventListener('change', e => {
+    const f = e.target.closest('input[type=file][data-part]'); if (f && f.files.length){ takeFiles(f.files, f.dataset.part); f.value = ''; }
+    if (e.target.id === 'audio-start'){ const v = parseFloat(e.target.value); if (isFinite(v)){ data.audio = Object.assign({}, data.audio, { start: v }); audioSync(true); } }
+  });
+  $('#auto-trim').addEventListener('change', e => { state.trim = e.target.checked; Object.values(images).forEach(prepare); renderParts(); renderReadability(); dirty = true; });
+  $('#show-labels').addEventListener('change', e => { state.showLabels = e.target.checked; renderParts(); dirty = true; });
+  $('#show-zones').addEventListener('change', e => { state.showZones = e.target.checked; dirty = true; });
+  $('#show-safe').addEventListener('change', e => { state.showSafe = e.target.checked; dirty = true; });
+  $('#platform').addEventListener('change', e => { state.platform = e.target.value; $('#issues-all').innerHTML = ''; dirty = true; });
+  const cropIn = () => { state.cropX = parseFloat($('#crop-x').value); state.cropY = parseFloat($('#crop-y').value); $('#crop-val').textContent = `${Math.round(cropCX())}, ${Math.round(cropCY())}`; dirty = true; };
+  $('#crop-x').addEventListener('input', cropIn); $('#crop-y').addEventListener('input', cropIn);
+  $('#pillar').addEventListener('change', e => { state.pillar = e.target.value; dirty = true; });
+  $('#stroke').addEventListener('input', e => { const v = parseFloat(e.target.value); state.stroke = isFinite(v) && v > 0 ? v : null; renderReadability(); });
+  $('#phone-w').addEventListener('input', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 30){ data.screens = Object.assign({}, data.screens, { phoneWidthMm: v }); renderReadability(); renderParts(); if (state.view === 'phone') layoutStage(); dirty = true; } });
+  $('#cal').addEventListener('input', e => { state.pxPerMm = parseFloat(e.target.value); store.set(CAL_KEY, String(state.pxPerMm)); layoutPhones(); dirty = true; });
+  $('#btn-scan').addEventListener('click', scanAll);
+  $('#json-apply').addEventListener('click', () => { if (applyJson($('#json-editor').value, true)) msg(tr('applied'), true); });
+  $('#json-reset').addEventListener('click', () => { const ex = EXAMPLES[exampleIndex]; if (data) store.del(dataKey(data)); $('#json-editor').value = ex.text; applyJson(ex.text, false); msg(tr('reset'), true); });
+  $('#json-copy').addEventListener('click', () => {
+    const ta = $('#json-editor');
+    navigator.clipboard.writeText(ta.value).then(() => msg(tr('copied'), true)).catch(() => { ta.select(); msg(tr('copyFail'), false); });
+  });
+  let depth = 0;
+  window.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')){ depth++; $('#dropmask').classList.add('on'); } });
+  window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) $('#dropmask').classList.remove('on'); });
+  window.addEventListener('dragover', e => { e.preventDefault(); const p = e.target.closest && e.target.closest('.part'); $$('.part').forEach(x => x.classList.toggle('drop', x === p)); });
+  window.addEventListener('drop', e => {
+    e.preventDefault(); depth = 0; $('#dropmask').classList.remove('on');
+    const p = e.target.closest && e.target.closest('.part'); $$('.part').forEach(x => x.classList.remove('drop'));
+    if (e.dataTransfer && e.dataTransfer.files.length) takeFiles(e.dataTransfer.files, p ? p.dataset.part : null);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('textarea, input, select')) return;
+    if (e.code === 'Space'){ e.preventDefault(); $('#btn-play').click(); }
+    else if (e.key === 'ArrowLeft'){ e.preventDefault(); frameStep(e.shiftKey ? -10 : -1); }
+    else if (e.key === 'ArrowRight'){ e.preventDefault(); frameStep(e.shiftKey ? 10 : 1); }
+  });
+  const ro = new ResizeObserver(() => { layoutStage(); dirty = true; });
+  ro.observe($('#stage').parentElement);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { renderParts(); dirty = true; });
+}
+
+/* ---------- boot ---------- */
+function applyLang(){
+  if (LANG !== 'en') return;
+  $$('[data-en]').forEach(e => { e.textContent = e.dataset.en; });
+  $$('[data-en-html]').forEach(e => { e.innerHTML = e.dataset.enHtml; });
+  $$('[data-en-aria]').forEach(e => { e.setAttribute('aria-label', e.dataset.enAria); });
+}
+function start(snap){
+  snap = snap || {};
+  applyLang();
+  if (!EXAMPLES.length){ $('#json-msg').textContent = tr('noCuts'); return; }
+  exampleIndex = clamp(snap.example | 0, 0, EXAMPLES.length - 1);
+  openExample(exampleIndex);
+  if (typeof snap.json === 'string' && snap.json !== jsonText) applyJson(snap.json, false);
+  if (typeof snap.editor === 'string') $('#json-editor').value = snap.editor;
+  if (snap.view){ state.view = snap.view; $$('#views button').forEach(x => x.classList.toggle('on', x.dataset.view === state.view)); }
+  if (typeof snap.t === 'number') state.t = clamp(snap.t, data.time.start, data.time.end);
+  bind(); layoutStage(); dirty = true;
+  requestAnimationFrame(tick);
+}
+window.cutViewerDebug = { scanAll: () => scanAll(), state, get data(){ return data; } };
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ json: jsonText, editor: $('#json-editor').value, view: state.view, t: state.t, example: exampleIndex }));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+{
+  "id": "demo_wide_pan",
+  "title": "Demo · 16:9 wide pan (Shorts crop check)",
+  "episode": "Demo",
+  "cut": "",
+  "canvas": {
+    "width": 1920,
+    "height": 1080,
+    "background": "#ffffff"
+  },
+  "time": {
+    "start": 0,
+    "end": 5,
+    "fps": 30
+  },
+  "font": "'Red Hat Display', 'Helvetica Neue', Arial, sans-serif",
+  "ink": "#111111",
+  "accent": "#e0201b",
+  "parts": {
+    "character_left": {
+      "label": "Left character",
+      "note": "Sitting, upper body.",
+      "width": 520,
+      "height": 700
+    },
+    "character_right": {
+      "label": "Right character",
+      "note": "Sitting, holding an umbrella.",
+      "width": 520,
+      "height": 700
+    },
+    "park_bench": {
+      "label": "Park bench (one wide drawing)",
+      "note": "Both characters sit on it.",
+      "width": 1500,
+      "height": 220,
+      "placeholder": {
+        "shape": "round",
+        "fill": "#e4d3b8"
+      }
+    }
+  },
+  "layers": [
+    {
+      "id": "bench",
+      "type": "part",
+      "part": "park_bench",
+      "x": 960,
+      "y": 880
+    },
+    {
+      "id": "left",
+      "type": "part",
+      "part": "character_left",
+      "x": 520,
+      "y": 560
+    },
+    {
+      "id": "right",
+      "type": "part",
+      "part": "character_right",
+      "x": 1400,
+      "y": 560
+    },
+    {
+      "id": "subs",
+      "type": "subtitle",
+      "space": "screen",
+      "x": 960,
+      "y": 960,
+      "size": 44,
+      "lines": [
+        [0.5, 2.4, "Left", "Nice weather today."],
+        [2.6, 4.6, "Right", "Is it?"]
+      ]
+    }
+  ],
+  "camera": {
+    "x": [
+      [0, 520],
+      [2.4, 520],
+      [3.2, 1400, "inOut"]
+    ],
+    "y": [
+      [0, 620],
+      [5, 620]
+    ],
+    "scale": [
+      [0, 1.6],
+      [5, 1.6]
+    ]
+  },
+  "beats": [
+    {
+      "t": 0,
+      "end": 2.4,
+      "text": "Start on the left character"
+    },
+    {
+      "t": 2.4,
+      "end": 3.2,
+      "text": "Camera slides sideways",
+      "sfx": "swish"
+    },
+    {
+      "t": 3.2,
+      "end": 5,
+      "text": "The right character has an umbrella"
+    }
+  ],
+  "framing": {
+    "shorts": {
+      "youtube": {
+        "label": "YouTube Shorts (approx.)",
+        "zones": [
+          {
+            "name": "top bar",
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 150
+          },
+          {
+            "name": "buttons",
+            "x": 930,
+            "y": 860,
+            "w": 150,
+            "h": 640
+          },
+          {
+            "name": "title · channel · music",
+            "x": 0,
+            "y": 1500,
+            "w": 1080,
+            "h": 420
+          }
+        ]
+      },
+      "tiktok": {
+        "label": "TikTok (approx.)",
+        "zones": [
+          {
+            "name": "top tabs",
+            "x": 0,
+            "y": 0,
+            "w": 1080,
+            "h": 160
+          },
+          {
+            "name": "buttons",
+            "x": 940,
+            "y": 760,
+            "w": 140,
+            "h": 760
+          },
+          {
+            "name": "caption · music",
+            "x": 0,
+            "y": 1440,
+            "w": 1080,
+            "h": 480
+          }
+        ]
+      }
+    },
+    "longform": {
+      "width": 1920,
+      "height": 1080,
+      "actionSafe": 0.93,
+      "titleSafe": 0.9
+    },
+    "checkTypes": ["text", "card", "speaker", "subtitle", "mark"],
+    "cropCenter": {
+      "x": 960,
+      "y": 540
+    }
+  },
+  "screens": {
+    "phoneWidthMm": 65,
+    "phoneHeightMm": 141,
+    "laptopPlayerWidthMm": 250
+  }
+}
